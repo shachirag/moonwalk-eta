@@ -1,0 +1,858 @@
+{
+  "info": {
+    "name": "MoonWalk ETA",
+    "description": "Part 1: teen strategies (naive / adaptive / default) MoonWalk restaurant pe.\nPart 2: naye restaurants onboard karke har strategy ko default banake test.\n\nServer: go run ./cmd/server (port 8080). Collection variable baseUrl badal sakte ho.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Part 1 - MoonWalk countdown",
+      "description": "Part 1: ek restaurant (MoonWalk) ke liye countdown + audit trail.",
+      "item": [
+        {
+          "name": "Flow",
+          "description": "Seeded MoonWalk restaurant (id 1): health, strategies, menu, order place, countdown, status, audit trail. Pehle server chalao: go run ./cmd/server",
+          "item": [
+            {
+              "name": "Health",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('database ok', () => pm.expect(pm.response.json().data.database).to.eql('ok'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List strategies",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/strategies",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "strategies"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const names = pm.response.json().data.map(s => s.name);",
+                      "pm.test('has naive, simulation, adaptive', () => pm.expect(names).to.include.members(['naive','simulation','adaptive']));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get MoonWalk restaurant (menu + IDs)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "1. Place order",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}/orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}",
+                    "orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    {\n      \"dish_id\": 1,\n      \"quantity\": 2\n    },\n    {\n      \"dish_id\": 2,\n      \"quantity\": 1\n    },\n    {\n      \"dish_id\": 5,\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Strategy nahi bheji, to restaurant ki default (simulation) use hoti hai."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.collectionVariables.set('p1_flow_order', d.order_id);",
+                      "pm.test('strategy is simulation', () => pm.expect(d.strategy).to.eql('simulation'));",
+                      "pm.test('status PLACED', () => pm.expect(d.status).to.eql('PLACED'));",
+                      "pm.test('remaining_seconds > 0', () => pm.expect(d.remaining_seconds).to.be.above(0));",
+                      "console.log('remaining_seconds =', d.remaining_seconds);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. Get ETA (countdown refresh)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}/orders/{{p1_flow_order}}/eta",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}",
+                    "orders",
+                    "{{p1_flow_order}}",
+                    "eta"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('still PLACED with time left', () => { pm.expect(d.status).to.eql('PLACED'); pm.expect(d.remaining_seconds).to.be.above(0); });",
+                      "pm.test('server_time present', () => pm.expect(d.server_time).to.be.a('string'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. Status -> PREPARING",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}/orders/{{p1_flow_order}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}",
+                    "orders",
+                    "{{p1_flow_order}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"PREPARING\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('PREPARING', () => pm.expect(pm.response.json().data.status).to.eql('PREPARING'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. Get ETA while PREPARING",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}/orders/{{p1_flow_order}}/eta",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}",
+                    "orders",
+                    "{{p1_flow_order}}",
+                    "eta"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('PREPARING', () => pm.expect(pm.response.json().data.status).to.eql('PREPARING'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "5. Status -> READY",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}/orders/{{p1_flow_order}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}",
+                    "orders",
+                    "{{p1_flow_order}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"READY\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('READY', () => pm.expect(pm.response.json().data.status).to.eql('READY'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "6. Get ETA after READY (must be 0)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}/orders/{{p1_flow_order}}/eta",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}",
+                    "orders",
+                    "{{p1_flow_order}}",
+                    "eta"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('remaining_seconds is 0', () => pm.expect(pm.response.json().data.remaining_seconds).to.eql(0));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "7. Estimations (audit trail)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}/orders/{{p1_flow_order}}/estimations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}",
+                    "orders",
+                    "{{p1_flow_order}}",
+                    "estimations"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data;",
+                      "pm.test('at least 2 rows (placed + poll)', () => pm.expect(rows.length).to.be.at.least(2));",
+                      "pm.test('every row used simulation', () => rows.forEach(r => pm.expect(r.strategy).to.eql('simulation')));",
+                      "pm.test('first row trigger is placed', () => pm.expect(rows[0].trigger).to.eql('placed'));",
+                      "pm.test('actual_total_seconds filled after READY', () => pm.expect(rows[0].actual_total_seconds).to.be.a('number'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "8. Invalid transition READY -> PREPARING (must fail)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}/orders/{{p1_flow_order}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}",
+                    "orders",
+                    "{{p1_flow_order}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"PREPARING\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('rejected with 400', () => pm.response.to.have.status(400));",
+                      "pm.test('success false', () => pm.expect(pm.response.json().success).to.eql(false));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Part 2 - Multi-restaurant",
+      "description": "Part 2: doosre restaurants ke liye same solution.",
+      "item": [
+        {
+          "name": "Flow",
+          "description": "Naya restaurant onboard karo, phir uske IDs se poora flow + tenant isolation + duplicate naam check.",
+          "item": [
+            {
+              "name": "1. Onboard new restaurant",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Test Cafe Flow {{$timestamp}}\",\n  \"default_strategy\": \"simulation\",\n  \"stations\": [\n    {\n      \"name\": \"Oven\",\n      \"capacity\": 1\n    },\n    {\n      \"name\": \"Plating\",\n      \"capacity\": 1\n    },\n    {\n      \"name\": \"Drinks\",\n      \"capacity\": 1\n    }\n  ],\n  \"dishes\": [\n    {\n      \"name\": \"Pizza\",\n      \"steps\": [\n        {\n          \"station\": \"Oven\",\n          \"duration_seconds\": 300\n        },\n        {\n          \"station\": \"Plating\",\n          \"duration_seconds\": 30\n        }\n      ]\n    },\n    {\n      \"name\": \"Juice\",\n      \"steps\": [\n        {\n          \"station\": \"Drinks\",\n          \"duration_seconds\": 60\n        }\n      ]\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Naya restaurant, default_strategy = 'simulation'. Naam mein timestamp hai, to dobara chalane pe 409 nahi aata."
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.collectionVariables.set('p2_flow_rid', d.id);",
+                      "pm.collectionVariables.set('p2_flow_name', d.name);",
+                      "const dish = n => d.dishes.find(x => x.name === n).id;",
+                      "pm.collectionVariables.set('p2_flow_pizza', dish('Pizza'));",
+                      "pm.collectionVariables.set('p2_flow_juice', dish('Juice'));",
+                      "pm.test('default_strategy is simulation', () => pm.expect(d.default_strategy).to.eql('simulation'));",
+                      "pm.test('3 stations, 2 dishes', () => { pm.expect(d.stations.length).to.eql(3); pm.expect(d.dishes.length).to.eql(2); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. Get restaurant",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{p2_flow_rid}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{p2_flow_rid}}"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('default_strategy is simulation', () => pm.expect(pm.response.json().data.default_strategy).to.eql('simulation'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. Place order (no strategy -> restaurant default)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{p2_flow_rid}}/orders",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{p2_flow_rid}}",
+                    "orders"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    { \"dish_id\": {{p2_flow_pizza}}, \"quantity\": 2 },\n    { \"dish_id\": {{p2_flow_juice}}, \"quantity\": 1 }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                      "const d = pm.response.json().data;",
+                      "pm.collectionVariables.set('p2_flow_order', d.order_id);",
+                      "pm.test('used restaurant default simulation', () => pm.expect(d.strategy).to.eql('simulation'));",
+                      "pm.test('remaining_seconds > 0', () => pm.expect(d.remaining_seconds).to.be.above(0));",
+                      "console.log('remaining_seconds =', d.remaining_seconds);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. Get ETA",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{p2_flow_rid}}/orders/{{p2_flow_order}}/eta",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{p2_flow_rid}}",
+                    "orders",
+                    "{{p2_flow_order}}",
+                    "eta"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('time left', () => pm.expect(pm.response.json().data.remaining_seconds).to.be.above(0));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "5. Status -> PREPARING",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{p2_flow_rid}}/orders/{{p2_flow_order}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{p2_flow_rid}}",
+                    "orders",
+                    "{{p2_flow_order}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"PREPARING\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "6. Status -> READY",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{p2_flow_rid}}/orders/{{p2_flow_order}}/status",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{p2_flow_rid}}",
+                    "orders",
+                    "{{p2_flow_order}}",
+                    "status"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"READY\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "7. Get ETA after READY (must be 0)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{p2_flow_rid}}/orders/{{p2_flow_order}}/eta",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{p2_flow_rid}}",
+                    "orders",
+                    "{{p2_flow_order}}",
+                    "eta"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "pm.test('remaining_seconds is 0', () => pm.expect(pm.response.json().data.remaining_seconds).to.eql(0));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "8. Estimations (audit trail)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{p2_flow_rid}}/orders/{{p2_flow_order}}/estimations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{p2_flow_rid}}",
+                    "orders",
+                    "{{p2_flow_order}}",
+                    "estimations"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                      "const rows = pm.response.json().data;",
+                      "pm.test('rows use simulation', () => rows.forEach(r => pm.expect(r.strategy).to.eql('simulation')));",
+                      "pm.test('actual filled after READY', () => pm.expect(rows[0].actual_total_seconds).to.be.a('number'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "9. Tenant isolation: same order via MoonWalk (rid 1) -> 404",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants/{{rid}}/orders/{{p2_flow_order}}/eta",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants",
+                    "{{rid}}",
+                    "orders",
+                    "{{p2_flow_order}}",
+                    "eta"
+                  ]
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('other restaurant cannot see this order (404)', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "10. Duplicate restaurant name -> 409",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/restaurants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "restaurants"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"{{p2_flow_name}}\",\n  \"stations\": [{ \"name\": \"A\", \"capacity\": 1 }],\n  \"dishes\": [{ \"name\": \"D\", \"steps\": [{ \"station\": \"A\", \"duration_seconds\": 10 }] }]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('409 conflict', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "rid",
+      "value": "1"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "MoonWalk",
+  "default_strategy": "simulation",
+  "stations": [
+    { "name": "Grill",     "capacity": 2 },
+    { "name": "Fryer",     "capacity": 2 },
+    { "name": "Oven",      "capacity": 2 },
+    { "name": "Cold Prep", "capacity": 1 },
+    { "name": "Drinks",    "capacity": 1 },
+    { "name": "Assembly",  "capacity": 2 }
+  ],
+  "dishes": [
+    { "name": "Apollo Burger", "steps": [ { "station": "Grill", "duration_seconds": 420 }, { "station": "Assembly", "duration_seconds": 90 } ] },
+    { "name": "Meteor Fries",  "steps": [ { "station": "Fryer", "duration_seconds": 240 } ] },
+    { "name": "Lunar Pizza",   "steps": [ { "station": "Oven",  "duration_seconds": 600 }, { "station": "Assembly", "duration_seconds": 60 } ] },
+    { "name": "Galaxy Salad",  "steps": [ { "station": "Cold Prep", "duration_seconds": 300 }, { "station": "Assembly", "duration_seconds": 60 } ] },
+    { "name": "Nebula Shake",  "steps": [ { "station": "Drinks", "duration_seconds": 150 } ] }
+  ]
+}
