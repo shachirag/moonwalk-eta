@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MoonWalk ETA",
-    "description": "Part 1: teen strategies (naive / adaptive / default) MoonWalk restaurant pe.\nPart 2: naye restaurants onboard karke har strategy ko default banake test.\n\nServer: go run ./cmd/server (port 8080). Collection variable baseUrl badal sakte ho.",
+    "description": "Part 1: MoonWalk restaurant ka countdown + audit trail.\nPart 2: naya restaurant onboard karke wahi flow.\n\nStrategy: simulation. Server: go run ./cmd/server (port 8080). Collection variable baseUrl badal sakte ho.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -66,7 +66,7 @@
                     "exec": [
                       "pm.test('status is 200', () => pm.response.to.have.status(200));",
                       "const names = pm.response.json().data.map(s => s.name);",
-                      "pm.test('has naive, simulation, adaptive', () => pm.expect(names).to.include.members(['naive','simulation','adaptive']));"
+                      "pm.test('has simulation', () => pm.expect(names).to.include('simulation'));"
                     ]
                   }
                 }
