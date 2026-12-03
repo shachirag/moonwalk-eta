@@ -11,7 +11,7 @@
       "item": [
         {
           "name": "Flow",
-          "description": "Seeded MoonWalk restaurant (id 1): health, strategies, menu, order place, countdown, status, audit trail. Pehle server chalao: go run ./cmd/server",
+          "description": "Seeded MoonWalk restaurant (id 1): health, menu, order place, countdown, status, audit trail. Pehle server chalao: go run ./cmd/server",
           "item": [
             {
               "name": "Health",
@@ -37,36 +37,6 @@
                     "exec": [
                       "pm.test('status is 200', () => pm.response.to.have.status(200));",
                       "pm.test('database ok', () => pm.expect(pm.response.json().data.database).to.eql('ok'));"
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "name": "List strategies",
-              "request": {
-                "method": "GET",
-                "header": [],
-                "url": {
-                  "raw": "{{baseUrl}}/strategies",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "strategies"
-                  ]
-                }
-              },
-              "response": [],
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                      "const names = pm.response.json().data.map(s => s.name);",
-                      "pm.test('has simulation', () => pm.expect(names).to.include('simulation'));"
                     ]
                   }
                 }
@@ -131,7 +101,7 @@
                     }
                   }
                 },
-                "description": "Strategy nahi bheji, to restaurant ki default (simulation) use hoti hai."
+                "description": "Strategy nahi bheji, to default (simulation) use hoti hai."
               },
               "response": [],
               "event": [
@@ -464,14 +434,14 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Test Cafe Flow {{$timestamp}}\",\n  \"default_strategy\": \"simulation\",\n  \"stations\": [\n    {\n      \"name\": \"Oven\",\n      \"capacity\": 1\n    },\n    {\n      \"name\": \"Plating\",\n      \"capacity\": 1\n    },\n    {\n      \"name\": \"Drinks\",\n      \"capacity\": 1\n    }\n  ],\n  \"dishes\": [\n    {\n      \"name\": \"Pizza\",\n      \"steps\": [\n        {\n          \"station\": \"Oven\",\n          \"duration_seconds\": 300\n        },\n        {\n          \"station\": \"Plating\",\n          \"duration_seconds\": 30\n        }\n      ]\n    },\n    {\n      \"name\": \"Juice\",\n      \"steps\": [\n        {\n          \"station\": \"Drinks\",\n          \"duration_seconds\": 60\n        }\n      ]\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Test Cafe Flow {{$timestamp}}\",\n  \"stations\": [\n    {\n      \"name\": \"Oven\",\n      \"capacity\": 1\n    },\n    {\n      \"name\": \"Plating\",\n      \"capacity\": 1\n    },\n    {\n      \"name\": \"Drinks\",\n      \"capacity\": 1\n    }\n  ],\n  \"dishes\": [\n    {\n      \"name\": \"Pizza\",\n      \"steps\": [\n        {\n          \"station\": \"Oven\",\n          \"duration_seconds\": 300\n        },\n        {\n          \"station\": \"Plating\",\n          \"duration_seconds\": 30\n        }\n      ]\n    },\n    {\n      \"name\": \"Juice\",\n      \"steps\": [\n        {\n          \"station\": \"Drinks\",\n          \"duration_seconds\": 60\n        }\n      ]\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
                 },
-                "description": "Naya restaurant, default_strategy = 'simulation'. Naam mein timestamp hai, to dobara chalane pe 409 nahi aata."
+                "description": "Naya restaurant. Naam mein timestamp hai, to dobara chalane pe 409 nahi aata."
               },
               "response": [],
               "event": [
@@ -487,7 +457,6 @@
                       "const dish = n => d.dishes.find(x => x.name === n).id;",
                       "pm.collectionVariables.set('p2_flow_pizza', dish('Pizza'));",
                       "pm.collectionVariables.set('p2_flow_juice', dish('Juice'));",
-                      "pm.test('default_strategy is simulation', () => pm.expect(d.default_strategy).to.eql('simulation'));",
                       "pm.test('3 stations, 2 dishes', () => { pm.expect(d.stations.length).to.eql(3); pm.expect(d.dishes.length).to.eql(2); });"
                     ]
                   }
@@ -517,15 +486,14 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                      "pm.test('default_strategy is simulation', () => pm.expect(pm.response.json().data.default_strategy).to.eql('simulation'));"
+                      "pm.test('status is 200', () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "3. Place order (no strategy -> restaurant default)",
+              "name": "3. Place order (no strategy -> simulation)",
               "request": {
                 "method": "POST",
                 "header": [
@@ -565,7 +533,7 @@
                       "pm.test('status is 201', () => pm.response.to.have.status(201));",
                       "const d = pm.response.json().data;",
                       "pm.collectionVariables.set('p2_flow_order', d.order_id);",
-                      "pm.test('used restaurant default simulation', () => pm.expect(d.strategy).to.eql('simulation'));",
+                      "pm.test('used simulation', () => pm.expect(d.strategy).to.eql('simulation'));",
                       "pm.test('remaining_seconds > 0', () => pm.expect(d.remaining_seconds).to.be.above(0));",
                       "console.log('remaining_seconds =', d.remaining_seconds);"
                     ]

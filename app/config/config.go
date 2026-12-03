@@ -11,6 +11,7 @@ import (
 type Config struct {
 	HTTPPort        int           // HTTP_PORT
 	DBName          string        // DB_NAME: name of the in-memory database
+	DBFile          string        // DB_FILE: store the database in this file instead of memory; empty = memory
 	RequestTimeout  time.Duration // REQUEST_TIMEOUT: deadline of each HTTP request
 	ShutdownTimeout time.Duration // SHUTDOWN_TIMEOUT: how long in-flight requests may finish on stop
 	Retention       time.Duration // RETENTION: finished orders older than this are deleted
@@ -25,6 +26,7 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	c.DBName = strEnv("DB_NAME", "moonwalk")
+	c.DBFile = strEnv("DB_FILE", "")
 	if c.RequestTimeout, err = durEnv("REQUEST_TIMEOUT", 5*time.Second); err != nil {
 		return nil, err
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/moonwalk/eta/app/handler/rest/dto"
 	"github.com/moonwalk/eta/app/router"
 	"github.com/moonwalk/eta/app/usecase/restaurant"
+	"github.com/moonwalk/eta/pkg/customErrors"
 )
 
 func main() {
@@ -102,6 +103,12 @@ func seed(ctx context.Context, path string, uc restaurant.Usecase, logger *slog.
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	rest, err := uc.Create(ctx, req)
+	var appErr *customErrors.AppError
+	if errors.As(err, &appErr) && appErr.Status == http.StatusConflict {
+		// A file database (DB_FILE) keeps the restaurant from an earlier run.
+		logger.Info("seed restaurant already exists", "name", req.Name)
+		return nil
+	}
 	if err != nil {
 		return err
 	}

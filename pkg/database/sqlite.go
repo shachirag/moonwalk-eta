@@ -1,4 +1,5 @@
-// Package database opens the service's in-memory SQLite database and creates its schema.
+// Package database opens the service's SQLite database and creates its schema. The database is
+// in memory by default (Open); OpenFile keeps it in a file so it can be inspected with SQLite tools.
 //
 // Why exactly one connection: an in-memory SQLite database lives only as long as a connection to it
 // is open, and every new connection to a plain ":memory:" database would see a different, empty
@@ -16,6 +17,7 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -35,7 +37,16 @@ type DB struct {
 func Open(ctx context.Context, name string) (*DB, error) {
 	// cache=shared + a name keeps the database addressable by name; foreign_keys enables the
 	// ON DELETE CASCADE the retention janitor relies on; busy_timeout covers short lock waits.
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", name)
+	return open(ctx, fmt.Sprintf("file:%s?mode=memory&cache=shared&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", name))
+}
+
+// OpenFile opens (creating it if needed) the database stored at path and applies the schema. Data
+// survives restarts. The single-connection pool is kept, so behaviour matches the in-memory mode.
+func OpenFile(ctx context.Context, path string) (*DB, error) {
+	return open(ctx, fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", filepath.ToSlash(path)))
+}
+
+func open(ctx context.Context, dsn string) (*DB, error) {
 	db, err := sqlx.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)

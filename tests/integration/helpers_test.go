@@ -149,12 +149,11 @@ func (r restaurant) dish(name string) int64 {
 	panic("no dish " + name)
 }
 
-func (e *env) createRestaurant(name, strategy string) restaurant {
+func (e *env) createRestaurant(name string) restaurant {
 	e.t.Helper()
 	var r restaurant
 	e.mustCall(http.StatusCreated, http.MethodPost, "/restaurants", map[string]any{
-		"name":             name,
-		"default_strategy": strategy,
+		"name": name,
 		"stations": []map[string]any{
 			{"name": "Grill", "capacity": 2},
 			{"name": "Assembly", "capacity": 1},

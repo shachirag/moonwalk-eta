@@ -86,7 +86,7 @@ func (u *usecase) Place(ctx context.Context, restaurantID int64, req dto.PlaceOr
 
 		strategy := req.Strategy
 		if strategy == "" {
-			strategy = k.restaurant.DefaultStrategy
+			strategy = estimator.NameSimulation
 		}
 		est, ok := u.registry.Get(strategy)
 		if !ok {

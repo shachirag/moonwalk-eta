@@ -74,7 +74,7 @@ func TestBulkInsertLargestMenu(t *testing.T) {
 	db := openDB(t)
 	repo := NewRestaurantRepository(db)
 
-	rest := &domain.Restaurant{Name: "Big", DefaultStrategy: "simulation", CreatedAt: time.UnixMilli(0),
+	rest := &domain.Restaurant{Name: "Big", CreatedAt: time.UnixMilli(0),
 		Stations: []domain.Station{{Name: "Grill", Capacity: 2}, {Name: "Fryer", Capacity: 1}}}
 	err := db.InTx(ctx, func(tx *sqlx.Tx) error {
 		if err := repo.Create(ctx, tx, rest); err != nil {
@@ -130,7 +130,7 @@ func TestOrdersReadWithItems(t *testing.T) {
 	db := openDB(t)
 	restaurants, orders := NewRestaurantRepository(db), NewOrderRepository(db)
 
-	rest := &domain.Restaurant{Name: "R", DefaultStrategy: "simulation", Stations: []domain.Station{{Name: "S", Capacity: 1}}}
+	rest := &domain.Restaurant{Name: "R", Stations: []domain.Station{{Name: "S", Capacity: 1}}}
 	err := db.InTx(ctx, func(tx *sqlx.Tx) error {
 		if err := restaurants.Create(ctx, tx, rest); err != nil {
 			return err

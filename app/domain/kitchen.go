@@ -5,12 +5,11 @@ import "time"
 
 // Restaurant is a tenant together with its kitchen layout and menu.
 type Restaurant struct {
-	ID              int64
-	Name            string
-	DefaultStrategy string // used for orders that do not ask for a strategy
-	CreatedAt       time.Time
-	Stations        []Station
-	Dishes          []Dish
+	ID        int64
+	Name      string
+	CreatedAt time.Time
+	Stations  []Station
+	Dishes    []Dish
 }
 
 // Station is a kitchen resource. Capacity is the number of dishes it can work on at the same time

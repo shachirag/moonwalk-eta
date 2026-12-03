@@ -32,8 +32,8 @@ func NewRestaurantRepository(db *database.DB) RestaurantRepository {
 func (r *restaurantRepo) Create(ctx context.Context, tx *sqlx.Tx, rest *domain.Restaurant) error {
 	q := r.q(tx)
 	res, err := q.ExecContext(ctx,
-		`INSERT INTO restaurants (name, default_strategy, created_at) VALUES (?, ?, ?)`,
-		rest.Name, rest.DefaultStrategy, toMs(rest.CreatedAt))
+		`INSERT INTO restaurants (name, created_at) VALUES (?, ?)`,
+		rest.Name, toMs(rest.CreatedAt))
 	if err != nil {
 		return mapWriteErr(err)
 	}
@@ -117,19 +117,18 @@ func (r *restaurantRepo) Get(ctx context.Context, tx *sqlx.Tx, id int64) (*domai
 	q := r.q(tx)
 
 	var row struct {
-		ID              int64  `db:"id"`
-		Name            string `db:"name"`
-		DefaultStrategy string `db:"default_strategy"`
-		CreatedAt       int64  `db:"created_at"`
+		ID        int64  `db:"id"`
+		Name      string `db:"name"`
+		CreatedAt int64  `db:"created_at"`
 	}
-	err := q.GetContext(ctx, &row, `SELECT id, name, default_strategy, created_at FROM restaurants WHERE id = ?`, id)
+	err := q.GetContext(ctx, &row, `SELECT id, name, created_at FROM restaurants WHERE id = ?`, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get restaurant: %w", err)
 	}
-	rest := &domain.Restaurant{ID: row.ID, Name: row.Name, DefaultStrategy: row.DefaultStrategy, CreatedAt: fromMs(row.CreatedAt)}
+	rest := &domain.Restaurant{ID: row.ID, Name: row.Name, CreatedAt: fromMs(row.CreatedAt)}
 
 	var stations []struct {
 		ID       int64  `db:"id"`

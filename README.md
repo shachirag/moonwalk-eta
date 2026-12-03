@@ -28,8 +28,7 @@ curl localhost:8080/restaurants/1/orders/1/estimations               # every rec
 | Method | Path | Who | What |
 |---|---|---|---|
 | GET | `/health` | ops | service and database check |
-| GET | `/strategies` | restaurant | available estimation strategies (currently `simulation`) |
-| POST | `/restaurants` | restaurant | onboard a restaurant: stations, menu, default strategy |
+| POST | `/restaurants` | restaurant | onboard a restaurant: stations, menu |
 | GET | `/restaurants/:rid` | restaurant | its kitchen and menu, with IDs |
 | POST | `/restaurants/:rid/orders` | customer | place an order, returns the first countdown |
 | GET | `/restaurants/:rid/orders/:oid/eta` | customer | fresh countdown |
@@ -67,7 +66,7 @@ Worked example (MoonWalk menu, empty kitchen): order 1 = 2 Apollo Burgers + 1 Me
 a grill slot (420 s), cooks 420 s, then assembles, so 930 s; the shake uses the free Drinks station.
 
 Adding a strategy means implementing `estimator.Estimator` (a pure function of a snapshot) and registering
-it in `estimator.Default()`. A restaurant's `default_strategy` and an order's optional `strategy` field
+it in `estimator.Default()`. An order's optional `strategy` field (default: `simulation`)
 then select it.
 
 ## What is recorded
@@ -95,9 +94,9 @@ Comparing `estimated_total_ms` with `actual_total_ms` shows how accurate the est
   order or dish of one restaurant is invisible to another (tested in `TestTenantIsolation`). Each kitchen
   has its own queue.
 - **Configuration, not code.** A restaurant is onboarded with `POST /restaurants` (or a JSON seed file,
-  see `configs/moonwalk.json`): its stations, capacities, recipes and default strategy. Nothing about
+  see `configs/moonwalk.json`): its stations, capacities, recipes. Nothing about
   MoonWalk is hard-coded.
-- **Choice of algorithm** per restaurant and per order, from the registry (one strategy today, more can be added).
+- **Choice of algorithm** per order, from the registry (one strategy today, more can be added).
 - **Swappable storage.** Only `pkg/database` knows it is SQLite. Moving to Postgres for production means a
   new `Open` and the schema's DDL. The repositories use standard SQL (partial indexes work in Postgres too).
 
@@ -155,6 +154,7 @@ queries whatever the size of the queue or of the day's history. **No query runs 
 |---|---|---|
 | `HTTP_PORT` | 8080 | |
 | `DB_NAME` | moonwalk | name of the in-memory database |
+| `DB_FILE` | empty | store the database in this file (to inspect it with SQLite tools). Empty = in memory |
 | `REQUEST_TIMEOUT` | 5s | per-request deadline |
 | `SHUTDOWN_TIMEOUT` | 10s | drain time on stop |
 | `RETENTION` | 24h | finished orders older than this are deleted |

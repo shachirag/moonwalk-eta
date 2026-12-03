@@ -25,10 +25,9 @@ const (
 // CreateRestaurantRequest onboards a restaurant (Part 2): its kitchen stations and its menu.
 // Dish steps refer to stations by name.
 type CreateRestaurantRequest struct {
-	Name            string         `json:"name"`
-	DefaultStrategy string         `json:"default_strategy"` // optional; see GET /strategies
-	Stations        []StationInput `json:"stations"`
-	Dishes          []DishInput    `json:"dishes"`
+	Name     string         `json:"name"`
+	Stations []StationInput `json:"stations"`
+	Dishes   []DishInput    `json:"dishes"`
 }
 
 type StationInput struct {
@@ -49,7 +48,6 @@ type StepInput struct {
 // Validate trims names and checks the definition is complete and consistent.
 func (r *CreateRestaurantRequest) Validate() error {
 	r.Name = strings.TrimSpace(r.Name)
-	r.DefaultStrategy = strings.TrimSpace(r.DefaultStrategy)
 	if err := checkName(r.Name, "name"); err != nil {
 		return err
 	}
@@ -115,12 +113,11 @@ func checkName(name, field string) error {
 }
 
 type RestaurantResponse struct {
-	ID              int64             `json:"id"`
-	Name            string            `json:"name"`
-	DefaultStrategy string            `json:"default_strategy"`
-	CreatedAt       time.Time         `json:"created_at"`
-	Stations        []StationResponse `json:"stations"`
-	Dishes          []DishResponse    `json:"dishes"`
+	ID        int64             `json:"id"`
+	Name      string            `json:"name"`
+	CreatedAt time.Time         `json:"created_at"`
+	Stations  []StationResponse `json:"stations"`
+	Dishes    []DishResponse    `json:"dishes"`
 }
 
 type StationResponse struct {
@@ -141,7 +138,7 @@ type StepResponse struct {
 }
 
 func NewRestaurantResponse(r *domain.Restaurant) RestaurantResponse {
-	resp := RestaurantResponse{ID: r.ID, Name: r.Name, DefaultStrategy: r.DefaultStrategy, CreatedAt: r.CreatedAt.UTC()}
+	resp := RestaurantResponse{ID: r.ID, Name: r.Name, CreatedAt: r.CreatedAt.UTC()}
 	for _, s := range r.Stations {
 		resp.Stations = append(resp.Stations, StationResponse{ID: s.ID, Name: s.Name, Capacity: s.Capacity})
 	}
@@ -153,9 +150,4 @@ func NewRestaurantResponse(r *domain.Restaurant) RestaurantResponse {
 		resp.Dishes = append(resp.Dishes, dr)
 	}
 	return resp
-}
-
-type StrategyResponse struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
 }

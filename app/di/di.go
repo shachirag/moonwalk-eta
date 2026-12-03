@@ -28,7 +28,13 @@ type Container struct {
 // NewDI opens the database and wires every layer. The returned cleanup stops the janitor and then
 // closes the database; call it only after the HTTP server has stopped taking requests.
 func NewDI(ctx context.Context, cfg *config.Config, logger *slog.Logger, clock domain.Clock) (*Container, func(), error) {
-	db, err := database.Open(ctx, cfg.DBName)
+	var db *database.DB
+	var err error
+	if cfg.DBFile != "" {
+		db, err = database.OpenFile(ctx, cfg.DBFile)
+	} else {
+		db, err = database.Open(ctx, cfg.DBName)
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -38,7 +44,7 @@ func NewDI(ctx context.Context, cfg *config.Config, logger *slog.Logger, clock d
 	estimationRepo := repository.NewEstimationRepository(db)
 	registry := estimator.Default()
 
-	restaurants := restaurantUsecase.New(db, restaurantRepo, registry, clock)
+	restaurants := restaurantUsecase.New(db, restaurantRepo, clock)
 	orders := orderUsecase.New(db, restaurantRepo, orderRepo, estimationRepo, registry, clock)
 	janitor := retention.NewJanitor(orderRepo, clock, cfg.Retention, cfg.JanitorInterval, logger)
 

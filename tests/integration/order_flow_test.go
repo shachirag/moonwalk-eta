@@ -13,7 +13,7 @@ import (
 // and every recorded estimation against hand-computed numbers.
 func TestOrderLifecycle(t *testing.T) {
 	e := newEnv(t)
-	r := e.createRestaurant("Diner", "")
+	r := e.createRestaurant("Diner")
 	burger := r.dish("Burger")
 
 	// A alone: grill 0-400, assembly 400-500.
@@ -81,7 +81,7 @@ func TestOrderLifecycle(t *testing.T) {
 
 func TestStatusRules(t *testing.T) {
 	e := newEnv(t)
-	r := e.createRestaurant("Diner", "")
+	r := e.createRestaurant("Diner")
 	o := e.place(r.ID, "", [2]int64{r.dish("Shake"), 1})
 	path := fmt.Sprintf("/restaurants/%d/orders/%d/status", r.ID, o.OrderID)
 
@@ -106,8 +106,8 @@ func TestStatusRules(t *testing.T) {
 // TestTenantIsolation: one restaurant can neither see another's orders nor order its dishes.
 func TestTenantIsolation(t *testing.T) {
 	e := newEnv(t)
-	moon := e.createRestaurant("MoonWalk", "")
-	mars := e.createRestaurant("MarsBar", "")
+	moon := e.createRestaurant("MoonWalk")
+	mars := e.createRestaurant("MarsBar")
 	o := e.place(moon.ID, "", [2]int64{moon.dish("Shake"), 1})
 
 	if status, _ := e.call(http.MethodGet, fmt.Sprintf("/restaurants/%d/orders/%d/eta", mars.ID, o.OrderID), nil, nil); status != http.StatusNotFound {
@@ -128,7 +128,7 @@ func TestTenantIsolation(t *testing.T) {
 
 func TestErrors(t *testing.T) {
 	e := newEnv(t)
-	r := e.createRestaurant("Diner", "")
+	r := e.createRestaurant("Diner")
 	orders := fmt.Sprintf("/restaurants/%d/orders", r.ID)
 
 	cases := []struct {
@@ -175,7 +175,7 @@ func TestErrors(t *testing.T) {
 // and never touches active orders.
 func TestRetention(t *testing.T) {
 	e := newEnv(t)
-	r := e.createRestaurant("Diner", "")
+	r := e.createRestaurant("Diner")
 	shake := r.dish("Shake")
 
 	done := e.place(r.ID, "", [2]int64{shake, 1})
@@ -207,7 +207,7 @@ func TestRetention(t *testing.T) {
 // recorded exactly once, and queue positions are consistent (no two orders saw the same backlog).
 func TestConcurrentOrders(t *testing.T) {
 	e := newEnv(t)
-	r := e.createRestaurant("Busy Diner", "")
+	r := e.createRestaurant("Busy Diner")
 	shake := r.dish("Shake")
 
 	const n = 40

@@ -22,18 +22,8 @@ func NewRestaurantHandler(uc restaurant.Usecase) *RestaurantHandler {
 }
 
 func (h *RestaurantHandler) RegisterRoutes(e *echo.Echo) {
-	e.GET("/strategies", h.ListStrategies)
 	e.POST("/restaurants", h.Create)
 	e.GET("/restaurants/:rid", h.Get)
-}
-
-// ListStrategies lists the estimation strategies a restaurant or an order may choose.
-func (h *RestaurantHandler) ListStrategies(c echo.Context) error {
-	var out []dto.StrategyResponse
-	for _, s := range h.uc.Strategies() {
-		out = append(out, dto.StrategyResponse{Name: s.Name(), Description: s.Description()})
-	}
-	return utils.RespondSuccess(c, http.StatusOK, out)
 }
 
 func (h *RestaurantHandler) Create(c echo.Context) error {

@@ -5,7 +5,6 @@
 CREATE TABLE IF NOT EXISTS restaurants (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     name             TEXT    NOT NULL UNIQUE,
-    default_strategy TEXT    NOT NULL,
     created_at       INTEGER NOT NULL
 );
 

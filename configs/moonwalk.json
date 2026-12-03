@@ -1,6 +1,5 @@
 {
   "name": "MoonWalk",
-  "default_strategy": "simulation",
   "stations": [
     { "name": "Grill",     "capacity": 2 },
     { "name": "Fryer",     "capacity": 2 },

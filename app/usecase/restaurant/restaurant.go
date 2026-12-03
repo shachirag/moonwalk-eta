@@ -11,42 +11,28 @@ import (
 	"github.com/moonwalk/eta/app/domain"
 	"github.com/moonwalk/eta/app/handler/rest/dto"
 	"github.com/moonwalk/eta/app/repository"
-	"github.com/moonwalk/eta/app/service/estimator"
 	"github.com/moonwalk/eta/pkg/customErrors"
 	"github.com/moonwalk/eta/pkg/database"
 )
-
-// DefaultStrategy is used when a restaurant does not choose one.
-const DefaultStrategy = estimator.NameSimulation
 
 type Usecase interface {
 	// Create stores a restaurant with its stations and menu. req must already be validated.
 	Create(ctx context.Context, req dto.CreateRestaurantRequest) (*domain.Restaurant, error)
 	Get(ctx context.Context, id int64) (*domain.Restaurant, error)
-	Strategies() []estimator.Estimator
 }
 
 type usecase struct {
 	db          *database.DB
 	restaurants repository.RestaurantRepository
-	registry    *estimator.Registry
 	clock       domain.Clock
 }
 
-func New(db *database.DB, restaurants repository.RestaurantRepository, registry *estimator.Registry, clock domain.Clock) Usecase {
-	return &usecase{db: db, restaurants: restaurants, registry: registry, clock: clock}
+func New(db *database.DB, restaurants repository.RestaurantRepository, clock domain.Clock) Usecase {
+	return &usecase{db: db, restaurants: restaurants, clock: clock}
 }
 
 func (u *usecase) Create(ctx context.Context, req dto.CreateRestaurantRequest) (*domain.Restaurant, error) {
-	strategy := req.DefaultStrategy
-	if strategy == "" {
-		strategy = DefaultStrategy
-	}
-	if _, ok := u.registry.Get(strategy); !ok {
-		return nil, customErrors.Validation(customErrors.MsgUnknownStrategy).WithDetails(map[string]any{"strategy": strategy})
-	}
-
-	rest := &domain.Restaurant{Name: req.Name, DefaultStrategy: strategy, CreatedAt: u.clock.Now()}
+	rest := &domain.Restaurant{Name: req.Name, CreatedAt: u.clock.Now()}
 	for _, s := range req.Stations {
 		rest.Stations = append(rest.Stations, domain.Station{Name: s.Name, Capacity: s.Capacity})
 	}
@@ -90,8 +76,4 @@ func (u *usecase) Get(ctx context.Context, id int64) (*domain.Restaurant, error)
 		return nil, customErrors.As(err)
 	}
 	return rest, nil
-}
-
-func (u *usecase) Strategies() []estimator.Estimator {
-	return u.registry.List()
 }
