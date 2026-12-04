@@ -53,12 +53,3 @@ func NewKitchen(r *Restaurant) Kitchen {
 	}
 	return k
 }
-
-// TotalCapacity is the number of dishes the whole kitchen can work on at once.
-func (k Kitchen) TotalCapacity() int {
-	total := 0
-	for _, s := range k.Stations {
-		total += s.Capacity
-	}
-	return total
-}

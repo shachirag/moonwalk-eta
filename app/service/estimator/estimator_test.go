@@ -136,7 +136,7 @@ func TestRegistry(t *testing.T) {
 	for _, e := range r.List() {
 		names = append(names, e.Name())
 	}
-	if want := []string{NameSimulation}; len(names) != 1 || names[0] != want[0] {
+	if want := []string{NameBottleneck, NameSimulation}; len(names) != 2 || names[0] != want[0] || names[1] != want[1] {
 		t.Errorf("List = %v, want %v", names, want)
 	}
 	if _, ok := r.Get("nope"); ok {

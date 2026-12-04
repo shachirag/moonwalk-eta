@@ -11,6 +11,7 @@ go test ./...                # unit and end-to-end tests, no external services n
 ```
 
 Requires Go 1.27. The database is in-memory SQLite (`modernc.org/sqlite`, pure Go, no cgo).
+`postman/MoonWalk-ETA.postman_collection.json` holds every request below, ready to import.
 
 ```sh
 # place an order: 2 Apollo Burgers + 1 Meteor Fries
@@ -28,6 +29,7 @@ curl localhost:8080/restaurants/1/orders/1/estimations               # every rec
 | Method | Path | Who | What |
 |---|---|---|---|
 | GET | `/health` | ops | service and database check |
+| GET | `/strategies` | restaurant | estimation strategies an order may name, with the default marked |
 | POST | `/restaurants` | restaurant | onboard a restaurant: stations, menu |
 | GET | `/restaurants/:rid` | restaurant | its kitchen and menu, with IDs |
 | POST | `/restaurants/:rid/orders` | customer | place an order, returns the first countdown |
@@ -39,6 +41,10 @@ Every response is `{"success": true, "data": ...}` or
 `{"success": false, "error": {"code", "message", "details"}}`. Error codes: `VALIDATION_FAILED` (400),
 `NOT_FOUND` (404), `CONFLICT` (409), `TIMEOUT` (503), `INTERNAL_ERROR` (500, details are logged, never
 returned).
+
+**Placing an order.** The body is `{"items": [{"dish_id", "quantity"}], "strategy"}`. Up to 50 items, each
+dish once, quantity 1 to 50. `strategy` is optional: `simulation` (default) or `bottleneck`; an unknown
+name is a 400.
 
 **The countdown.** The client counts down locally from `remaining_seconds` and polls `/eta` now and then
 (every 15 to 30 s is enough) to re-sync. `estimated_ready_at` with `server_time` lets it correct for
@@ -56,18 +62,33 @@ can work on at once: two grill cooks = 2). A **dish** is a recipe: steps run in 
 station (Apollo Burger = Grill 420 s, then Assembly 90 s). An order is a list of dishes and quantities.
 For an order already `PREPARING`, the time since it started is taken off its steps.
 
-The strategy is **simulation** (`app/service/estimator/simulation.go`), O(n · c) where *n* = dishes ahead in
-the queue and *c* = largest station capacity. It replays the queue in arrival order on each station's slots:
-a step starts when a slot on its station is free **and** the dish's previous step is done. Because it uses
-each station's real capacity it sees bottlenecks: 10 burgers waiting on the grill do not delay a shake.
+Two strategies are offered. In both, *n* = recipe steps of every dish queued up to and including the
+order, and work on stations the order does not use never delays it: 10 burgers waiting on the grill do not
+delay a shake.
+
+**`simulation`** (default, `app/service/estimator/simulation.go`), O(n · c), *c* = largest station
+capacity. It replays the queue in arrival order on each station's slots: a step starts when a slot on its
+station is free **and** the dish's previous step is done.
+
+**`bottleneck`** (`app/service/estimator/bottleneck.go`), O(n). No schedule, only totals: a station is busy
+until all work queued on it, divided by its capacity. For each step of the order, add the time the dish
+still needs after that station; the estimate is the largest result, and never less than the order's
+longest dish alone. It is cheaper and easier to reason about, and exact when one station is the only
+bottleneck, but optimistic when dishes queue at several stations in turn, because it does not see the
+queue forming at the next station.
 
 Worked example (MoonWalk menu, empty kitchen): order 1 = 2 Apollo Burgers + 1 Meteor Fries is ready after
-510 s (grill 420 s, then assembly 90 s). Order 2 = 1 Burger + 1 Shake comes after it: the burger waits for
-a grill slot (420 s), cooks 420 s, then assembles, so 930 s; the shake uses the free Drinks station.
+510 s (grill 420 s, then assembly 90 s) with either strategy. Order 2 = 1 Burger + 1 Shake comes after it:
+
+- `simulation`: the burger waits for a grill slot (420 s), cooks 420 s, then assembles, so 930 s; the shake
+  uses the free Drinks station.
+- `bottleneck`: the grill holds 3 burgers for 2 slots, 3 × 420 / 2 = 630 s, plus 90 s assembly = 720 s.
+  It assumes the third burger's grilling is shared between both cooks, which it cannot be.
 
 Adding a strategy means implementing `estimator.Estimator` (a pure function of a snapshot) and registering
-it in `estimator.Default()`. An order's optional `strategy` field (default: `simulation`)
-then select it.
+it in `estimator.Default()`. `GET /strategies` then lists it, and orders can name it in their `strategy`
+field. Every run records its
+strategy, so `estimated_total_ms` against `actual_total_ms` shows which one is more accurate for a kitchen.
 
 ## What is recorded
 
@@ -96,7 +117,7 @@ Comparing `estimated_total_ms` with `actual_total_ms` shows how accurate the est
 - **Configuration, not code.** A restaurant is onboarded with `POST /restaurants` (or a JSON seed file,
   see `configs/moonwalk.json`): its stations, capacities, recipes. Nothing about
   MoonWalk is hard-coded.
-- **Choice of algorithm** per order, from the registry (one strategy today, more can be added).
+- **Choice of algorithm** per order, from the registry (`simulation` or `bottleneck`; more can be added).
 - **Swappable storage.** Only `pkg/database` knows it is SQLite. Moving to Postgres for production means a
   new `Open` and the schema's DDL. The repositories use standard SQL (partial indexes work in Postgres too).
 
@@ -173,7 +194,7 @@ app/router/            Echo server and middleware (recover, body limit, timeout,
 app/handler/rest/      HTTP handlers. dto/ holds request/response shapes and input validation
 app/usecase/order/     place order, countdown, status changes, recording estimations
 app/usecase/restaurant/ onboarding
-app/service/estimator/ the estimation strategy (pure, no I/O)
+app/service/estimator/ the estimation strategies (pure, no I/O)
 app/service/retention/ background cleanup
 app/repository/        all SQL
 app/domain/            core types and the order state machine
@@ -186,12 +207,14 @@ tests/integration/     end-to-end tests over HTTP with a real database and a fak
 
 `go test ./...` runs:
 
-- **Estimator**: the simulation against hand-computed kitchens (parallel slots, a capacity-1 bottleneck,
-  idle stations, FIFO, started orders, overdue orders), plus error cases and the registry.
+- **Estimators**: both strategies against hand-computed kitchens (parallel slots, a capacity-1 bottleneck,
+  idle stations, FIFO, started orders, overdue orders), the cases where they differ, plus error cases and
+  the registry.
 - **Order state machine and input validation.**
-- **End to end over HTTP**: the full lifecycle with exact countdowns and audit rows, status rules, tenant isolation, error
-  responses and rollback, retention cleanup with cascade, and 40 concurrent orders getting consistent
-  queue positions.
+- **End to end over HTTP**: the full lifecycle with exact countdowns and audit rows, listing strategies
+  and choosing one per order, status rules,
+  tenant isolation, error responses and rollback, retention cleanup with cascade, and 40 concurrent
+  orders getting consistent queue positions.
 - **Janitor shutdown** never hangs, whether or not it was started.
 - **Repositories**: hot query plans use their indexes (no table scan, no sort), the largest allowed menu
   is bulk-inserted and read back intact, and joined order reads regroup items correctly.
@@ -204,5 +227,11 @@ tests/integration/     end-to-end tests over HTTP with a real database and a fak
 - A `PLACED` order is assumed to start now. If the kitchen is slow to pick orders up, the estimate is
   optimistic until the order starts.
 - In-progress orders assume their dishes ran without waiting. Each refresh corrects this.
+- Not modelled: capacity that changes during the day (staff shifts, breaks), a station out of service,
+  batch cooking (one fryer basket for several portions), and per-dish progress reported by the kitchen.
+  Each fits the current model: time-dependent capacity on `Station`, or a learned correction from the
+  recorded `actual_total_ms`.
+- `bottleneck` is optimistic when dishes queue at several stations in turn (see the worked example). With
+  small station capacities, as in most kitchens, `simulation` costs little more, so it stays the default.
 - For a multi-instance deployment: Postgres instead of in-memory SQLite, and server-push (SSE) instead of
   polling for the countdown.

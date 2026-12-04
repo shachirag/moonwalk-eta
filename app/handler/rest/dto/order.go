@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/moonwalk/eta/app/domain"
+	"github.com/moonwalk/eta/app/service/estimator"
 	"github.com/moonwalk/eta/pkg/customErrors"
 )
 
@@ -14,8 +15,8 @@ const (
 	MaxItemQuantity = 50
 )
 
-// PlaceOrderRequest creates an order. Strategy is optional; the restaurant's default is used
-// when it is empty.
+// PlaceOrderRequest creates an order. Strategy is optional: one of the names GET /strategies lists,
+// "simulation" when empty. It is fixed for the order's lifetime.
 type PlaceOrderRequest struct {
 	Items    []OrderItemInput `json:"items"`
 	Strategy string           `json:"strategy"`
@@ -160,4 +161,20 @@ func utcPtr(t *time.Time) *time.Time {
 	}
 	u := t.UTC()
 	return &u
+}
+
+// StrategyResponse describes one estimation strategy an order may name.
+type StrategyResponse struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Default     bool   `json:"default"` // used when an order names none
+}
+
+// NewStrategyResponses lists the strategies in the order given, marking defaultName.
+func NewStrategyResponses(strategies []estimator.Estimator, defaultName string) []StrategyResponse {
+	out := make([]StrategyResponse, len(strategies))
+	for i, s := range strategies {
+		out[i] = StrategyResponse{Name: s.Name(), Description: s.Description(), Default: s.Name() == defaultName}
+	}
+	return out
 }

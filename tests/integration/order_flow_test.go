@@ -9,6 +9,62 @@ import (
 	"time"
 )
 
+// TestListStrategies: GET /strategies names every strategy an order may choose and marks the default.
+func TestListStrategies(t *testing.T) {
+	e := newEnv(t)
+	var out []struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		Default     bool   `json:"default"`
+	}
+	e.mustCall(http.StatusOK, http.MethodGet, "/strategies", nil, &out)
+	if len(out) != 2 || out[0].Name != "bottleneck" || out[1].Name != "simulation" {
+		t.Fatalf("strategies %+v, want bottleneck and simulation", out)
+	}
+	if out[0].Default || !out[1].Default {
+		t.Errorf("default must be simulation only: %+v", out)
+	}
+	for _, s := range out {
+		if s.Description == "" {
+			t.Errorf("%s has no description", s.Name)
+		}
+	}
+}
+
+// TestStrategyChoice: an order placed with "bottleneck" keeps that strategy on every refresh and in
+// every record, while a default order in the same kitchen uses the simulation.
+func TestStrategyChoice(t *testing.T) {
+	e := newEnv(t)
+	r := e.createRestaurant("Diner")
+	burger := r.dish("Burger")
+
+	// Grill busy until 2 x 400 / 2 = 400s, +100s assembly = 500s. (The simulation says 600s: the
+	// second burger waits for the single assembly slot.)
+	fast := e.place(r.ID, "bottleneck", [2]int64{burger, 2})
+	if fast.Strategy != "bottleneck" || fast.RemainingSeconds != 500 {
+		t.Fatalf("bottleneck order: %+v", fast)
+	}
+	if got := e.eta(r.ID, fast.OrderID); got.Strategy != "bottleneck" || got.RemainingSeconds != 500 {
+		t.Errorf("bottleneck refresh: %+v", got)
+	}
+	recs := e.estimations(r.ID, fast.OrderID)
+	if len(recs) != 2 {
+		t.Fatalf("%d records, want 2 (placed + poll)", len(recs))
+	}
+	for _, rec := range recs {
+		if rec.Strategy != "bottleneck" {
+			t.Errorf("record strategy %q, want bottleneck", rec.Strategy)
+		}
+	}
+
+	// Default order behind it, simulated: grill 400-800 (both slots busy until 400), then assembly
+	// once the slot is free (600) and the grill is done (800): 800-900.
+	slow := e.place(r.ID, "", [2]int64{burger, 1})
+	if slow.Strategy != "simulation" || slow.RemainingSeconds != 900 {
+		t.Errorf("default order: %+v", slow)
+	}
+}
+
 // TestOrderLifecycle follows two orders from placement to READY and checks every countdown value
 // and every recorded estimation against hand-computed numbers.
 func TestOrderLifecycle(t *testing.T) {

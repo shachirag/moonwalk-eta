@@ -1,8 +1,13 @@
 // Package estimator predicts how long until an order is ready, given the kitchen and its backlog.
 //
-// The strategy offered is "simulation", O(n * c): it schedules every queued dish on its stations,
-// in arrival order. (n = dishes queued ahead of the order, c = largest station capacity.) Other
-// strategies can be added next to it; see Estimator and Default.
+// Two strategies are offered (n = recipe steps queued up to the order, c = largest station
+// capacity):
+//   - "simulation" (default), O(n * c): schedules every queued dish on its stations' slots, in
+//     arrival order. Accurate.
+//   - "bottleneck", O(n): the busiest station's queue divided by its capacity. Cheaper and simpler,
+//     but optimistic when dishes queue at several stations in turn.
+//
+// Both are recorded in the estimations table, so their accuracy can be compared on real orders.
 //
 // Estimators are pure functions of a Snapshot: they do no I/O, hold no state and are safe for
 // concurrent use. The usecase layer builds the snapshot from the database and records each run.
@@ -19,7 +24,10 @@ import (
 )
 
 // Strategy names, as stored on orders and in estimation records.
-const NameSimulation = "simulation"
+const (
+	NameSimulation = "simulation" // default: accurate schedule
+	NameBottleneck = "bottleneck" // cheaper, optimistic
+)
 
 // ErrOrderNotInBacklog means the order asked about is not among the snapshot's active orders.
 var ErrOrderNotInBacklog = errors.New("order is not in the active backlog")
@@ -62,7 +70,7 @@ func NewRegistry(estimators ...Estimator) *Registry {
 
 // Default is the registry with every built-in strategy.
 func Default() *Registry {
-	return NewRegistry(Simulation{})
+	return NewRegistry(Simulation{}, Bottleneck{})
 }
 
 // Get returns the strategy called name.

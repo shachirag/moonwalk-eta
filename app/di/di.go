@@ -55,6 +55,7 @@ func NewDI(ctx context.Context, cfg *config.Config, logger *slog.Logger, clock d
 		Janitor:     janitor,
 		RESTHandlers: []router.RouteRegistrar{
 			rest.NewHealthHandler(db),
+			rest.NewStrategyHandler(registry),
 			rest.NewRestaurantHandler(restaurants),
 			rest.NewOrderHandler(orders),
 		},
